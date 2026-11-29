@@ -1,11 +1,11 @@
 {
   "name": "@thzero/library_client_firebase",
   "type": "module",
-  "version": "0.19.8",
+  "version": "0.19.9",
   "version_major": 0,
   "version_minor": 19,
-  "version_patch": 8,
-  "version_date": "11/15/2026",
+  "version_patch": 9,
+  "version_date": "11/29/2026",
   "author": "thZero",
   "author_url": "https://www.thzero.com",
   "copyright": "2020-2026",
@@ -26,16 +26,16 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "firebase": "^13.3.0"
+    "firebase": "^13.4.0"
   },
   "peerDependencies": {
     "@thzero/library_client": "^0.19",
     "@thzero/library_common": "^0.19"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^5.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "@vitest/eslint-plugin": "^1.6.28",
     "eslint": "^10",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
