@@ -51,7 +51,7 @@ class FirebaseAuthService extends UserAuthService {
 
 	async getExternalUser() {
 		if (this._auth) {
-			this._logger.debug('FirebaseAuthService', 'getExternalUser', 'user', this._auth.currentUser);
+			this._logger.debug('FirebaseAuthService', 'getExternalUser', 'user.uid', this._auth.currentUser?.uid);
 			return this._auth.currentUser;
 		}
 		return null;
@@ -85,7 +85,7 @@ class FirebaseAuthService extends UserAuthService {
 
 	async isAuthenticated() {
 		const user = await this.getExternalUser();
-		this._logger.debug('FirebaseAuthService', 'isAuthenticated', 'user', user);
+		this._logger.debug('FirebaseAuthService', 'isAuthenticated', 'user.uid', user?.uid);
 		return LibraryCommonUtility.isNotNull(user);
 	}
 
@@ -125,7 +125,7 @@ class FirebaseAuthService extends UserAuthService {
 		this._logger.debug('FirebaseAuthService', 'refreshToken', 'forceRefresh', forceRefresh, correlationId);
 
 		try {
-			this._logger.debug('FirebaseAuthService', 'refreshToken', 'user', user, correlationId);
+			this._logger.debug('FirebaseAuthService', 'refreshToken', 'user.id', user?.id ?? user?.uid, correlationId);
 			if (!user) {
 				await this._serviceUser.setTokenResult(correlationId, null);
 				await this._serviceUser.setClaims(correlationId, null);
@@ -136,7 +136,7 @@ class FirebaseAuthService extends UserAuthService {
 
 			this._logger.debug('FirebaseAuthService', 'refreshToken', 'forceRefresh', forceRefresh, correlationId);
 			const currentUser = await this.getExternalUser();
-			this._logger.debug('FirebaseAuthService', 'refreshToken', 'currentUser', currentUser, correlationId);
+			this._logger.debug('FirebaseAuthService', 'refreshToken', 'currentUser.uid', currentUser?.uid, correlationId);
 			if (!currentUser)
 				return;
 
@@ -150,9 +150,7 @@ class FirebaseAuthService extends UserAuthService {
 				await this._serviceUser.setTokenResult(correlationId, tokenResult);
 				token = tokenResult.token;
 				let claims = LibraryCommonUtility.isNotNull(token) ? tokenResult.claims : null;
-				this._logger.debug('FirebaseAuthService', 'refreshToken', 'claims', claims, correlationId);
 				claims = claims?.custom ?? null;
-				this._logger.debug('FirebaseAuthService', 'refreshToken', 'claims.custom', claims, correlationId);
 				await this._serviceUser.setClaims(correlationId, claims);
 
 				this.refreshTokenExpiration(correlationId, tokenResult, user);
@@ -255,7 +253,7 @@ class FirebaseAuthService extends UserAuthService {
 		// console.log('authorization.requiresAuthLogical', requiresAuthLogical);
 		this._logger.debug('FirebaseAuthService', 'resolveAuthorization', 'requiresAuthLogical', requiresAuthLogical);
 
-		if (requiresAuthRoles) {
+		if (Array.isArray(requiresAuthRoles) ? (requiresAuthRoles.length > 0) : !!requiresAuthRoles) {
 			success = await this._serviceSecurity.authorizationCheckRoles(correlationId, user, requiresAuthRoles, requiresAuthLogical);
 			this._logger.info2('authorization.roles.success', success);
 			// console.log('authorization.roles.success', success);

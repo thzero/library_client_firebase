@@ -40,13 +40,17 @@ class FirebaseProofService extends Service {
 		if (!config?.apiKey)
 			return this._error('FirebaseProofService', 'idToken', 'No external.firebase in the config.', null, null, null, correlationId);
 
+		let auth = null;
+		let firebaseAuth = null;
+		let signedIn = false;
 		try {
-			const { app, auth: firebaseAuth } = await this._load();
-			const auth = this._firebaseAuth(app, firebaseAuth, config);
+			const loaded = await this._load();
+			firebaseAuth = loaded.auth;
+			auth = this._firebaseAuth(loaded.app, firebaseAuth, config);
 			const provider = (providerId === GOOGLE) ? new firebaseAuth.GoogleAuthProvider() : new firebaseAuth.OAuthProvider(providerId);
 			const result = await firebaseAuth.signInWithPopup(auth, provider);
+			signedIn = true;
 			const idToken = await result.user.getIdToken();
-			await firebaseAuth.signOut(auth);
 			return this._successResponse(idToken, correlationId);
 		}
 		catch (err) {
@@ -54,16 +58,35 @@ class FirebaseProofService extends Service {
 				return this._error('FirebaseProofService', 'idToken', '', null, null, null, correlationId);
 			return this._error('FirebaseProofService', 'idToken', `Sign-in didn't go through${err?.code ? ` (${err.code})` : ''}.`, err, null, null, correlationId);
 		}
+		finally {
+			if (signedIn) {
+				try {
+					await firebaseAuth.signOut(auth);
+				}
+				catch (err) {
+					this._logger.exception('FirebaseProofService', 'idToken', err, correlationId);
+				}
+			}
+		}
 	}
 
 	_configFirebase() {
 		return this._config.getExternal()?.firebase ?? null;
 	}
 
-	// The Firebase app's auth: the app FirebaseAuthService started, or a new one.
+	// The Firebase app's auth: the app FirebaseAuthService started, or a new one whose auth keeps
+	// nothing on disk.
 	_firebaseAuth(app, firebaseAuth, config) {
-		if (!this._auth)
-			this._auth = firebaseAuth.getAuth(app.getApps().length ? app.getApp() : app.initializeApp(config));
+		if (!this._auth) {
+			if (app.getApps().length)
+				this._auth = firebaseAuth.getAuth(app.getApp());
+			else {
+				this._auth = firebaseAuth.initializeAuth(app.initializeApp(config), {
+					persistence: firebaseAuth.inMemoryPersistence,
+					popupRedirectResolver: firebaseAuth.browserPopupRedirectResolver
+				});
+			}
+		}
 		return this._auth;
 	}
 
@@ -73,7 +96,7 @@ class FirebaseProofService extends Service {
 		if (!this._firebase) {
 			this._firebase = Promise.all([
 				import('firebase/app').then(({ getApp, getApps, initializeApp }) => ({ getApp, getApps, initializeApp })),
-				import('firebase/auth').then(({ getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signOut }) => ({ getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, signOut }))
+				import('firebase/auth').then(({ browserPopupRedirectResolver, getAuth, GoogleAuthProvider, inMemoryPersistence, initializeAuth, OAuthProvider, signInWithPopup, signOut }) => ({ browserPopupRedirectResolver, getAuth, GoogleAuthProvider, inMemoryPersistence, initializeAuth, OAuthProvider, signInWithPopup, signOut }))
 			])
 				.then(([ app, auth ]) => ({ app, auth }))
 				.catch((err) => {

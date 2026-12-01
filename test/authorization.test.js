@@ -61,6 +61,15 @@ describe('resolveAuthorization', () => {
 		expect(auth._serviceSecurity.authorizationCheckRoles).toHaveBeenCalledWith('id', { roles: [ 'user' ] }, [ 'user' ], undefined);
 	});
 
+	it('allows a signed-in route that lists no roles', async () => {
+		const auth = service({ authenticated: () => true, completed: () => true });
+		auth._serviceUser = { user: { roles: [] } };
+		auth._serviceSecurity = { authorizationCheckRoles: vi.fn(async () => false) };
+
+		expect(await auth.resolveAuthorization('id', [], null)).toBe(true);
+		expect(auth._serviceSecurity.authorizationCheckRoles).not.toHaveBeenCalled();
+	});
+
 	it('stops waiting for the app\'s user once sign-in has completed without one', async () => {
 		let waits = 0;
 		const auth = service({ authenticated: () => true, completed: () => ++waits > 2 });
