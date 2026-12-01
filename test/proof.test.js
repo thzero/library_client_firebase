@@ -18,8 +18,11 @@ vi.mock('firebase/app', () => ({
 }));
 
 vi.mock('firebase/auth', () => ({
+	browserPopupRedirectResolver: 'popupRedirectResolver',
 	getAuth: (app) => ({ app }),
 	GoogleAuthProvider: class { constructor() { this.providerId = 'google.com'; } },
+	inMemoryPersistence: 'inMemoryPersistence',
+	initializeAuth: (app, deps) => ({ app, deps }),
 	OAuthProvider: class { constructor(providerId) { this.providerId = providerId; } },
 	signInWithPopup: async (auth, provider) => firebase.popup(auth, provider),
 	signOut: async () => { firebase.signedOut++; }
@@ -48,6 +51,35 @@ describe('FirebaseProofService', () => {
 		expect(response.results).toBe('token:google.com');
 		expect(firebase.signedOut).toBe(1);
 		expect(firebase.apps[0].config).toBe(config);
+	});
+
+	it('keeps the auth of an app it starts in memory only', async () => {
+		let used;
+		firebase.popup = async (auth) => {
+			used = auth;
+			return { user: { getIdToken: async () => 'token' } };
+		};
+
+		await service.idToken('cid');
+
+		expect(used.deps).toEqual({ persistence: 'inMemoryPersistence', popupRedirectResolver: 'popupRedirectResolver' });
+	});
+
+	it('signs Firebase out even when the ID token fails', async () => {
+		firebase.popup = async () => ({ user: { getIdToken: async () => { throw new Error('token'); } } });
+
+		const response = await service.idToken('cid');
+
+		expect(response.success).toBe(false);
+		expect(firebase.signedOut).toBe(1);
+	});
+
+	it('does not sign out when the popup never signed in', async () => {
+		firebase.popup = async () => { throw Object.assign(new Error('closed'), { code: 'auth/popup-closed-by-user' }); };
+
+		await service.idToken('cid');
+
+		expect(firebase.signedOut).toBe(0);
 	});
 
 	it('signs in through another Firebase provider', async () => {
