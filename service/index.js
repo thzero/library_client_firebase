@@ -1,6 +1,4 @@
-import { initializeApp } from 'firebase/app';
-// import { getAuth } from "firebase/auth";
-import { getAnalytics } from "firebase/analytics";
+import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 
 import LibraryClientConstants from '@thzero/library_client/constants';
@@ -15,10 +13,14 @@ class FirebaseAuthService extends UserAuthService {
 	constructor() {
 		super();
 
+		this._app = null;
 		this._auth = null;
+		this._unsubscribeAuth = null;
 
 		// this._lock = false
 		this._polling = null;
+		this._refreshBefore = 5 * 60 * 1000;
+		this._refreshMinimum = 30 * 1000;
 
 		this._serviceRouter = null;
 		this._serviceSecurity = null;
@@ -49,6 +51,17 @@ class FirebaseAuthService extends UserAuthService {
 		}
 	}
 
+	dispose() {
+		if (this._unsubscribeAuth) {
+			this._unsubscribeAuth();
+			this._unsubscribeAuth = null;
+		}
+		if (this._polling) {
+			clearTimeout(this._polling);
+			this._polling = null;
+		}
+	}
+
 	async getExternalUser() {
 		if (this._auth) {
 			this._logger.debug('FirebaseAuthService', 'getExternalUser', 'user.uid', this._auth.currentUser?.uid);
@@ -68,6 +81,8 @@ class FirebaseAuthService extends UserAuthService {
 		// if (configFirebase.measurementId)
 		// 	getAnalytics();
 		this._initializeFirebase(correlationId, configExternal, configFirebase);
+
+		await this._initializeAppCheck(correlationId, configExternal, configFirebase);
 
 		let outsideResolve;
 		let outsideReject;
@@ -127,9 +142,13 @@ class FirebaseAuthService extends UserAuthService {
 		try {
 			this._logger.debug('FirebaseAuthService', 'refreshToken', 'user.id', user?.id ?? user?.uid, correlationId);
 			if (!user) {
+				if (this._polling) {
+					clearTimeout(this._polling);
+					this._polling = null;
+				}
 				await this._serviceUser.setTokenResult(correlationId, null);
 				await this._serviceUser.setClaims(correlationId, null);
-				this.announceToken(correlationId, user, null);
+				await this.announceToken(correlationId, user, null);
 
 				return;
 			}
@@ -141,7 +160,7 @@ class FirebaseAuthService extends UserAuthService {
 				return;
 
 			if (this._polling)
-				clearInterval(this._polling);
+				clearTimeout(this._polling);
 
 			let token = null;
 
@@ -168,23 +187,24 @@ class FirebaseAuthService extends UserAuthService {
 		}
 	}
 
+	// One timer, 5 minutes before expiry, and never sooner than 30 seconds: with a
+	// client clock running fast, every new token looks nearly expired, and an
+	// immediate refresh looped against Google's token endpoint.
 	async refreshTokenExpiration(correlationId, tokenResult, user) {
 		const expired = LibraryMomentUtility.getDateParse(tokenResult.expirationTime);
 		const now = LibraryMomentUtility.getDate();
 		const diff = expired.diff(now);
-		const min = 5 * 60 * 1000;
-		if (diff <= min) {
-			await this.refreshToken(correlationId, await this.getExternalUser(), true).then();
-			return;
-		}
+		const delay = Number.isFinite(diff) ? Math.max(diff - this._refreshBefore, this._refreshMinimum) : this._refreshMinimum;
 
 		if (this._polling)
-			clearInterval(this._polling);
+			clearTimeout(this._polling);
 
-		const self = this;
-		this._polling = setInterval(async () => {
-			await self.refreshToken(correlationId, user, true).then();
-		}, diff); // 60 * 1000);
+		this._polling = setTimeout(() => {
+			this._polling = null;
+			this.refreshToken(correlationId, user, true).catch((err) => {
+				this._logger.exception('FirebaseAuthService', 'refreshTokenExpiration', err, correlationId);
+			});
+		}, delay);
 	}
 
 	async refreshTokenResult(correlationId, forceRefresh) {
@@ -288,17 +308,17 @@ class FirebaseAuthService extends UserAuthService {
 			if (result && result.user) {
 				//const credential = GoogleAuthProvider.credentialFromResult(result);
 				// const token = credential.accessToken;
-				this.updateExternalUser(correlationId, result.user);
+				await this.updateExternalUser(correlationId, result.user);
 				// this._serviceRouter.route('/')
 				window.location.href = '/';
 				return true;
 			}
 
-			this.updateExternalUser(correlationId, null);
+			await this.updateExternalUser(correlationId, null);
 		}
 		catch (err) {
 			this._logger.exception('FirebaseAuthService', 'signIn', err, correlationId);
-			this.updateExternalUser(correlationId, null);
+			await this.updateExternalUser(correlationId, null);
 		}
 
 		return true;
@@ -399,6 +419,9 @@ class FirebaseAuthService extends UserAuthService {
 
 			user = this._convert(correlationId, user);
 			if (!user) {
+				// signed out, here or in another tab: the token and claims go too, or
+				// requests keep carrying a valid token until it expires
+				await this.refreshToken(correlationId, null);
 				await this._serviceUser.setUser(correlationId, null);
 				await this._serviceUser.setLoggedIn(correlationId, false);
 				return;
@@ -440,18 +463,49 @@ class FirebaseAuthService extends UserAuthService {
 		return null;
 	}
 
-	_initializeAnalytics(correlationId, configExternal, configFirebase) {
-		if (configFirebase.measurementId)
-			getAnalytics();
+	async _initializeAnalytics(correlationId, configExternal, configFirebase) {
+		if (!configFirebase.measurementId)
+			return;
+
+		try {
+			const { getAnalytics } = await import('firebase/analytics');
+			getAnalytics(this._app);
+		}
+		catch (err) {
+			this._logger.exception('FirebaseAuthService', '_initializeAnalytics', err, correlationId);
+		}
+	}
+
+	async _initializeAppCheck(correlationId, configExternal, configFirebase) {
+		const configAppCheck = configFirebase.appCheck;
+		if (!configAppCheck?.siteKey)
+			return;
+
+		const providerName = configAppCheck.provider ?? 'recaptchaV3';
+		if ((providerName !== 'recaptchaV3') && (providerName !== 'recaptchaEnterprise'))
+			throw new Error('Invalid firebase appCheck provider.');
+
+		if (LibraryCommonUtility.isNotNull(configAppCheck.debugToken))
+			globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = configAppCheck.debugToken;
+
+		const { initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } = await import('firebase/app-check');
+		const provider = (providerName === 'recaptchaEnterprise') ? new ReCaptchaEnterpriseProvider(configAppCheck.siteKey) : new ReCaptchaV3Provider(configAppCheck.siteKey);
+		initializeAppCheck(this._app, {
+			provider,
+			isTokenAutoRefreshEnabled: configAppCheck.isTokenAutoRefreshEnabled ?? true
+		});
 	}
 
 	_initializeAuth(correlationId, configExternal, configFirebase, outsideResolve, outsideReject) {
-		this._auth = getAuth();
+		this._auth = getAuth(this._app);
+
+		if (this._unsubscribeAuth)
+			this._unsubscribeAuth();
 
 		const self = this;
 		const firebaseAuth = this._auth;
 		let init = false;
-		firebaseAuth.onAuthStateChanged(async function(user) {
+		this._unsubscribeAuth = firebaseAuth.onAuthStateChanged(async function(user) {
 			// const auth = LibraryClientUtility.$injector.getService(LibraryClientConstants.InjectorKeys.SERVICE_AUTH);
 			// await auth.onAuthStateChanged(user);
 			await self.onAuthStateChanged(user);
@@ -466,7 +520,13 @@ class FirebaseAuthService extends UserAuthService {
 	}
 
 	_initializeFirebase(correlationId, configExternal, configFirebase) {
-		initializeApp(configFirebase);
+		if (getApps().length) {
+			this._app = getApp();
+			return;
+		}
+
+		const { appCheck, ...options } = configFirebase;
+		this._app = initializeApp(options);
 	}
 }
 
