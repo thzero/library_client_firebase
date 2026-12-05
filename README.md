@@ -63,7 +63,30 @@ Google Firebase (https://firebase.google.com) provides the social based authenti
 	}
 ```
 
-`measurementId` is only needed for Firebase Analytics.
+`measurementId` is only needed for Firebase Analytics, which is loaded only when it is set.
+
+#### App Check
+
+App Check is off unless `appCheck.siteKey` is set; `firebase/app-check` is loaded only then.
+
+```json
+	"external": {
+		"firebase": {
+			...
+			"appCheck": {
+				"provider": "recaptchaV3",
+				"siteKey": "...",
+				"isTokenAutoRefreshEnabled": true,
+				"debugToken": true
+			}
+		}
+	}
+```
+
+* `provider`: `recaptchaV3` (the default) or `recaptchaEnterprise`.
+* `siteKey`: the reCAPTCHA site key registered for the app in the Firebase console.
+* `isTokenAutoRefreshEnabled`: defaults to `true`.
+* `debugToken`: development only. `true` has the SDK print a debug token to the console to register in the Firebase console; a string uses that registered token. Leave it out of production configuration.
 
 ### Locales
 
