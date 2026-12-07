@@ -48,7 +48,7 @@ const load = async () => (await import('../service/index')).default;
 const service = async (configFirebase) => {
 	const FirebaseAuthService = await load();
 	const auth = new FirebaseAuthService();
-	auth._logger = { debug() {}, exception: vi.fn() };
+	auth._logger = { debug() {}, exception: vi.fn(), warn: vi.fn() };
 	auth._config = { getExternal: () => ({ firebase: configFirebase }) };
 	auth.onAuthStateChanged = vi.fn(async () => {});
 	return auth;
@@ -178,12 +178,36 @@ describe('app check', () => {
 		expect(order).toEqual([ 'appCheck', 'auth' ]);
 	});
 
-	it('sets the debug token', async () => {
-		const auth = await service({ apiKey: 'key', appCheck: { siteKey: 'site', debugToken: 'debug' } });
+	describe('debug token', () => {
+		beforeEach(() => {
+			delete globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN;
+		});
 
-		await auth.initialize('cid');
+		afterEach(() => {
+			vi.unstubAllEnvs();
+			delete globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN;
+		});
 
-		expect(globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN).toBe('debug');
+		it('sets the debug token in development', async () => {
+			vi.stubEnv('NODE_ENV', 'development');
+			const auth = await service({ apiKey: 'key', appCheck: { siteKey: 'site', debugToken: 'debug' } });
+
+			await auth.initialize('cid');
+
+			expect(globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN).toBe('debug');
+			expect(auth._logger.warn).not.toHaveBeenCalled();
+		});
+
+		it.each([ 'production', '' ])('ignores the debug token and warns when NODE_ENV is %j', async (env) => {
+			vi.stubEnv('NODE_ENV', env);
+			const auth = await service({ apiKey: 'key', appCheck: { siteKey: 'site', debugToken: true } });
+
+			await auth.initialize('cid');
+
+			expect(globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN).toBeUndefined();
+			expect(auth._logger.warn).toHaveBeenCalledWith('FirebaseAuthService', '_initializeAppCheck', expect.stringContaining('debugToken'), null, 'cid');
+			expect(firebase.initializeAppCheck).toHaveBeenCalled();
+		});
 	});
 
 	it('refuses an unknown provider', async () => {

@@ -26,6 +26,7 @@ You should get an acknowledgment within 7 days. Once a fix is released the advis
 - The server must verify every Firebase ID token and allowlist the accepted `providerId` values. Nothing on the client enforces either.
 - The proof service keeps its one time sign in in memory only and signs out when done, even when getting the token fails.
 - The package uses Firebase Auth, and Analytics and App Check when configured. Both are loaded only when configured.
+- `appCheck.debugToken` is applied only in development builds. Anyone holding a registered debug token can pass App Check, and the configuration ships in the client bundle, so never put one in a shared or production configuration.
 - Client side role and claim checks only decide what the UI shows. The server must authorize every request on its own.
 
 ## Known advisories
