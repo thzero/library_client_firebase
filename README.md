@@ -86,7 +86,7 @@ App Check is off unless `appCheck.siteKey` is set; `firebase/app-check` is loade
 * `provider`: `recaptchaV3` (the default) or `recaptchaEnterprise`.
 * `siteKey`: the reCAPTCHA site key registered for the app in the Firebase console.
 * `isTokenAutoRefreshEnabled`: defaults to `true`.
-* `debugToken`: development only. `true` has the SDK print a debug token to the console to register in the Firebase console; a string uses that registered token. Leave it out of production configuration.
+* `debugToken`: development only. `true` has the SDK print a debug token to the console to register in the Firebase console; a string uses that registered token. It is applied only when `NODE_ENV` is `development` (or `dev`); otherwise it is ignored with a warning. Leave it out of production configuration anyway, since the configuration is bundled into the client.
 
 ### Locales
 

@@ -485,8 +485,12 @@ class FirebaseAuthService extends UserAuthService {
 		if ((providerName !== 'recaptchaV3') && (providerName !== 'recaptchaEnterprise'))
 			throw new Error('Invalid firebase appCheck provider.');
 
-		if (LibraryCommonUtility.isNotNull(configAppCheck.debugToken))
-			globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = configAppCheck.debugToken;
+		if (LibraryCommonUtility.isNotNull(configAppCheck.debugToken)) {
+			if (LibraryCommonUtility.isDev)
+				globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = configAppCheck.debugToken;
+			else
+				this._logger.warn('FirebaseAuthService', '_initializeAppCheck', 'appCheck.debugToken is ignored outside development; remove it from this configuration.', null, correlationId);
+		}
 
 		const { initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } = await import('firebase/app-check');
 		const provider = (providerName === 'recaptchaEnterprise') ? new ReCaptchaEnterpriseProvider(configAppCheck.siteKey) : new ReCaptchaV3Provider(configAppCheck.siteKey);
