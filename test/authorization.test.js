@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import LibraryClientConstants from '@thzero/library_client/constants';
-import LibraryClientUtility from '@thzero/library_client/utility/index';
+import LibraryClientConstants from '@thzero/library_client/constants.js';
+import LibraryClientUtility from '@thzero/library_client/utility/index.js';
 
-import FirebaseAuthService from '../service/index';
+import FirebaseAuthService from '../service/index.js';
 
 const service = ({ authenticated, completed }) => {
 	const auth = new FirebaseAuthService();

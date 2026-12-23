@@ -43,7 +43,7 @@ vi.mock('firebase/app-check', () => {
 
 const app = { name: '[DEFAULT]' };
 
-const load = async () => (await import('../service/index')).default;
+const load = async () => (await import('../service/index.js')).default;
 
 const service = async (configFirebase) => {
 	const FirebaseAuthService = await load();

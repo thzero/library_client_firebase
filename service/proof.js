@@ -1,4 +1,4 @@
-import Service from '@thzero/library_client/service/index';
+import Service from '@thzero/library_client/service/index.js';
 
 const GOOGLE = 'google.com';
 
