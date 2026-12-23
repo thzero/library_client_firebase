@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import LibraryClientConstants from '@thzero/library_client/constants';
-import LibraryClientUtility from '@thzero/library_client/utility/index';
+import LibraryClientConstants from '@thzero/library_client/constants.js';
+import LibraryClientUtility from '@thzero/library_client/utility/index.js';
 
-import starter from '../boot/starter';
+import starter from '../boot/starter.js';
 
 describe('starter', () => {
 	it('initializes the auth service with the router', async () => {

@@ -1,8 +1,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import LibraryMomentUtility from '@thzero/library_common/utility/moment';
+import LibraryMomentUtility from '@thzero/library_common/utility/moment.js';
 
-import FirebaseAuthService from '../service/index';
+import FirebaseAuthService from '../service/index.js';
 
 const minute = 60 * 1000;
 

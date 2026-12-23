@@ -28,7 +28,7 @@ vi.mock('firebase/auth', () => ({
 	signOut: async () => { firebase.signedOut++; }
 }));
 
-import FirebaseProofService from '../service/proof';
+import FirebaseProofService from '../service/proof.js';
 
 const config = { apiKey: 'key', authDomain: 'example.firebaseapp.com', projectId: 'example' };
 

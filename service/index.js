@@ -1,13 +1,13 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 
-import LibraryClientConstants from '@thzero/library_client/constants';
+import LibraryClientConstants from '@thzero/library_client/constants.js';
 
-import LibraryClientUtility from '@thzero/library_client/utility/index';
-import LibraryCommonUtility from '@thzero/library_common/utility/index';
-import LibraryMomentUtility from '@thzero/library_common/utility/moment';
+import LibraryClientUtility from '@thzero/library_client/utility/index.js';
+import LibraryCommonUtility from '@thzero/library_common/utility/index.js';
+import LibraryMomentUtility from '@thzero/library_common/utility/moment.js';
 
-import UserAuthService from '@thzero/library_client/service/auth/user';
+import UserAuthService from '@thzero/library_client/service/auth/user.js';
 
 class FirebaseAuthService extends UserAuthService {
 	constructor() {
